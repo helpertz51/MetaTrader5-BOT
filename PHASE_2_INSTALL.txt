@@ -1,0 +1,51 @@
+DERIV MT5 BOT - PHASE 2
+ICT/SMC INTELLIGENCE + RISK GUARD
+
+TARGET REPOSITORY:
+https://github.com/helpertz51/MetaTrader5-BOT
+
+TARGET BRANCH:
+integration/deriv-smc-foundation
+
+UPLOAD THESE FILES USING THE EXACT PATHS:
+1. mt5bot/smc/confluence.py
+2. mt5bot/smc/risk_guard.py
+3. mt5bot/strategy/ict_smc.py
+4. tests/test_ict_risk_guard.py
+5. tests/test_ict_smc_strategy.py
+6. PHASE_2_INSTALL.txt
+
+IMPORTANT:
+- These are new files; do not overwrite existing Phase 1 files.
+- Do not delete existing bot files.
+- Do not modify main.
+- The strategy reads the validated snapshot model already present in
+  mt5bot/smc/snapshot.py and the bridge in mt5bot/smc/bridge.py.
+- ICT detection remains inside the MQL5 ICT library.
+- This phase adds deterministic confluence and a standalone risk guard.
+- RiskGuard is not yet connected to the Engine order-entry path.
+- The existing CLI still selects its configured RSI/SMA strategy.
+- No live orders are enabled by these files.
+
+RISK DEFAULTS:
+- Risk per trade: 1%
+- Maximum open positions: 1
+- Maximum trades per day: 5
+- Daily loss stop: 3%
+
+SNAPSHOT REQUIREMENT:
+Set MT5_COMMON_FILES to the actual MT5 Common/Files directory on the
+computer running the Python bot. The ICT exporter must write
+smc_snapshot.json into that directory.
+
+VALIDATION WHEN A COMPUTER IS AVAILABLE:
+python -m unittest tests.test_ict_risk_guard -v
+python -m unittest tests.test_ict_smc_strategy -v
+
+LIMITATIONS:
+- The strategy is not yet selected by the CLI/configuration.
+- RiskGuard is not yet enforced by Engine.
+- MQL5 compilation and MT5 demo integration require Windows MetaEditor
+  and a running MT5 terminal.
+- Do not describe Phase 2 as demo-execution-ready until those integrations
+  and tests are completed.
