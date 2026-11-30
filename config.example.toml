@@ -1,0 +1,45 @@
+log_level = "INFO"
+log_dir = "logs"
+journal_path = "journal.csv"
+
+[trading]
+symbol = "EURUSD"
+timeframe = "M15"
+magic = 234000
+deviation = 20
+
+[strategy]
+name = "ict-smc" # ict-smc | rsi-sma
+snapshot_file = "smc_snapshot.json"
+minimum_score = 3
+macd_fast = 12
+macd_slow = 26
+macd_signal = 9
+
+[risk]
+sl_pips = 25.0
+tp_pips = 50.0
+sizing = "risk"
+risk_percent = 1.0
+fixed_lot = 0.01
+max_spread_pips = 3.0
+max_trades_per_day = 5
+max_open_positions = 1
+max_daily_loss_percent = 3.0
+
+[backtest]
+balance = 10000.0
+spread_pips = 1.0
+slippage_pips = 0.0
+commission_per_lot = 0.0
+
+[symbol]
+digits = 5
+point = 0.00001
+volume_min = 0.01
+volume_max = 100.0
+volume_step = 0.01
+trade_tick_value = 1.0
+trade_tick_size = 0.00001
+trade_stops_level = 0
+contract_size = 100000.0

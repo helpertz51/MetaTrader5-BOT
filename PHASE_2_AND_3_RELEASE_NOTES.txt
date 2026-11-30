@@ -1,0 +1,35 @@
+DERIV MT5 BOT — PHASE 2 INTEGRATION + PHASE 3 FINAL DELIVERY
+Repository: https://github.com/helpertz51/MetaTrader5-BOT
+Branch: integration/deriv-smc-foundation
+
+REPLACE:
+- mt5bot/config.py
+- mt5bot/smc/risk_guard.py
+- config.example.toml
+
+ADD:
+- tools/dashboard.py
+- tests/test_phase2_3_config.py
+- PHASE_2_AND_3_RELEASE_NOTES.txt
+
+PHASE 2:
+- Config selects ict-smc by default; rsi-sma remains an option.
+- RiskGuard defaults: 1% risk, 5 entries/day, 1 open position, 3% daily loss.
+- IMPORTANT: This delivery includes the guard component and config defaults.
+  The existing engine order-entry file still requires its risk-guard integration
+  before any automated execution. Do not treat the bot as live/demo execution ready.
+
+PHASE 3:
+- Static HTML dashboard generated from the CSV trade journal:
+  python tools/dashboard.py --journal journal.csv --output dashboard.html
+- Dashboard is read-only; no MT5 connection and no order controls.
+
+VALIDATION:
+python -m unittest tests.test_ict_risk_guard -v
+python -m unittest tests.test_ict_smc_strategy -v
+python -m unittest tests.test_phase2_3_config -v
+
+NOT VERIFIED:
+- Tests have not been run in this delivery.
+- MetaEditor compilation and Deriv MT5 demo terminal integration have not been run.
+- This is not production/live ready. Demo-only testing is required.
