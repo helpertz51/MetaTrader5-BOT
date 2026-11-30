@@ -122,7 +122,9 @@ class TestRunBacktest:
         assert result.trades == []
 
     def test_relaxing_the_filter_produces_plenty(self) -> None:
-        config = replace(Config(), strategy=StrategyConfig(trend_filter="contrarian"))
+        config = replace(
+            Config(), strategy=StrategyConfig(name="rsi-sma", trend_filter="contrarian")
+        )
         result = run_backtest(load_csv(SAMPLE), config)
         assert result.stats.signals > 100
         assert len(result.trades) > 10
@@ -136,15 +138,18 @@ class TestRunBacktest:
         """
         feed = load_csv(SAMPLE)
         contrarian = run_backtest(
-            feed, replace(Config(), strategy=StrategyConfig(trend_filter="contrarian"))
+            feed,
+            replace(Config(), strategy=StrategyConfig(name="rsi-sma", trend_filter="contrarian")),
         )
-        off = run_backtest(feed, replace(Config(), strategy=StrategyConfig(trend_filter="off")))
+        off = run_backtest(
+            feed, replace(Config(), strategy=StrategyConfig(name="rsi-sma", trend_filter="off"))
+        )
         assert contrarian.stats.signals == off.stats.signals
 
     def test_costs_reduce_the_result(self) -> None:
         """A zero-cost backtest is the standard way to flatter a losing strategy."""
         feed = load_csv(SAMPLE)
-        base = replace(Config(), strategy=StrategyConfig(trend_filter="off"))
+        base = replace(Config(), strategy=StrategyConfig(name="rsi-sma", trend_filter="off"))
         free = run_backtest(feed, replace(base, backtest=replace(base.backtest, spread_pips=0.0)))
         costly = run_backtest(
             feed,
@@ -163,7 +168,7 @@ class TestRunBacktest:
 
     def test_it_writes_to_a_journal_when_given_one(self, tmp_path: Path) -> None:
         path = tmp_path / "bt.csv"
-        config = replace(Config(), strategy=StrategyConfig(trend_filter="off"))
+        config = replace(Config(), strategy=StrategyConfig(name="rsi-sma", trend_filter="off"))
         result = run_backtest(load_csv(SAMPLE), config, journal=TradeJournal(path))
 
         rows = path.read_text().splitlines()
@@ -174,7 +179,7 @@ class TestRunBacktest:
         """Closing it at the last price would be making up a fill that never was."""
         config = replace(
             Config(),
-            strategy=StrategyConfig(trend_filter="off"),
+            strategy=StrategyConfig(name="rsi-sma", trend_filter="off"),
             risk=RiskConfig(sl_pips=500.0, tp_pips=500.0, sizing="fixed", fixed_lot=0.1),
         )
         result = run_backtest(load_csv(SAMPLE), config)
@@ -190,7 +195,7 @@ class TestReport:
         assert "contrarian" in text  # it names the setting to try
 
     def test_a_run_with_trades_reports_the_metrics(self) -> None:
-        config = replace(Config(), strategy=StrategyConfig(trend_filter="off"))
+        config = replace(Config(), strategy=StrategyConfig(name="rsi-sma", trend_filter="off"))
         text = format_report(run_backtest(load_csv(SAMPLE), config), config)
         for heading in ("ACTIVITY", "RESULT", "TRADE QUALITY"):
             assert heading in text
@@ -202,7 +207,7 @@ class TestReport:
 
     def test_a_thin_sample_is_flagged_as_such(self) -> None:
         """Twelve trades is not evidence, and the report must not imply it is."""
-        config = replace(Config(), strategy=StrategyConfig(trend_filter="off"))
+        config = replace(Config(), strategy=StrategyConfig(name="rsi-sma", trend_filter="off"))
         result = run_backtest(load_csv(SAMPLE), config)
         thin = replace(result, trades=result.trades[:12])
         assert "CAUTION" in format_report(thin, config)

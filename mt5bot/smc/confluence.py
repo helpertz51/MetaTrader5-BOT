@@ -1,16 +1,19 @@
 """Deterministic ICT/SMC confluence scoring."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from mt5bot.models import Side
+
 
 @dataclass(frozen=True, slots=True)
 class ConfluenceResult:
     side: Side | None
     score: int
     reasons: tuple[str, ...]
+
 
 WEIGHTS = {
     "BOS": 2,
@@ -23,6 +26,7 @@ WEIGHTS = {
     "OTE": 1,
     "DISPLACEMENT": 1,
 }
+
 
 def evaluate_confluence(
     records: Iterable[object],

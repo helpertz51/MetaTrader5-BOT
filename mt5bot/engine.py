@@ -1,4 +1,5 @@
 """Closed-bar trading engine with enforced independent risk guard."""
+
 from __future__ import annotations
 
 import logging
@@ -144,7 +145,7 @@ class Engine:
     def _farewell(self) -> None:
         if self._position is not None:
             log.warning(
-                "Exiting with %s %.2f %s open (ticket #%d); broker SL/TP remain active",
+                "Exiting with %s %.2f %s still open (ticket #%d); broker SL/TP remain active",
                 self._position.side,
                 self._position.volume,
                 self._position.symbol,
@@ -171,9 +172,7 @@ class Engine:
                         exc,
                     )
                     return
-                self.sleep(
-                    min(self.config.poll_seconds * 2**consecutive, MAX_BACKOFF_SECONDS)
-                )
+                self.sleep(min(self.config.poll_seconds * 2**consecutive, MAX_BACKOFF_SECONDS))
                 continue
             consecutive = 0
             self.sleep(self.config.poll_seconds)

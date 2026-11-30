@@ -1,4 +1,5 @@
 """ICT/SMC strategy consuming validated MT5 JSON snapshots."""
+
 from __future__ import annotations
 
 import math
@@ -11,6 +12,7 @@ from mt5bot.smc.bridge import read_latest_snapshot
 from mt5bot.smc.confluence import evaluate_confluence
 from mt5bot.smc.snapshot import SnapshotError
 from mt5bot.strategy.base import Evaluation, Strategy
+
 
 @dataclass(frozen=True, slots=True)
 class IctSmcStrategy(Strategy):
@@ -39,10 +41,7 @@ class IctSmcStrategy(Strategy):
         return self.macd_slow + self.macd_signal + 10
 
     def describe(self) -> str:
-        return (
-            f"ICT/SMC {self.symbol} {self.timeframe}; "
-            f"minimum confluence={self.minimum_score}"
-        )
+        return f"ICT/SMC {self.symbol} {self.timeframe}; minimum confluence={self.minimum_score}"
 
     def evaluate(self, bars: pd.DataFrame) -> Evaluation:
         close = bars["close"].astype(float)
@@ -87,8 +86,5 @@ class IctSmcStrategy(Strategy):
         if result.side is None:
             return Evaluation(None, indicators)
 
-        reason = (
-            f"ICT/SMC {result.side.value}; score={result.score}; "
-            + ",".join(result.reasons)
-        )
+        reason = f"ICT/SMC {result.side.value}; score={result.score}; " + ",".join(result.reasons)
         return Evaluation(Signal(result.side, reason), indicators)

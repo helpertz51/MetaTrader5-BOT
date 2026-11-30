@@ -1,4 +1,3 @@
-
 """Confirmed swing-point and market-structure detection.
 
 The detector uses closed OHLC candles only. A swing is confirmed after
@@ -12,7 +11,6 @@ from dataclasses import dataclass
 from typing import Literal
 
 import pandas as pd
-
 
 Direction = Literal["bullish", "bearish"]
 SwingKind = Literal["high", "low"]
@@ -56,9 +54,7 @@ def _validate_bars(bars: pd.DataFrame) -> None:
 
     missing = required.difference(bars.columns)
     if missing:
-        raise StructureDataError(
-            f"Missing required OHLC columns: {sorted(missing)}"
-        )
+        raise StructureDataError(f"Missing required OHLC columns: {sorted(missing)}")
 
     if bars.empty:
         raise StructureDataError("bars cannot be empty")
@@ -66,23 +62,16 @@ def _validate_bars(bars: pd.DataFrame) -> None:
     for column in required:
         values = pd.to_numeric(bars[column], errors="coerce")
         if values.isna().any():
-            raise StructureDataError(
-                f"Column '{column}' contains invalid or missing values"
-            )
+            raise StructureDataError(f"Column '{column}' contains invalid or missing values")
 
         if not values.map(lambda value: float("-inf") < value < float("inf")).all():
-            raise StructureDataError(
-                f"Column '{column}' contains non-finite values"
-            )
+            raise StructureDataError(f"Column '{column}' contains non-finite values")
 
     if (bars["high"] < bars["low"]).any():
         raise StructureDataError("A candle high cannot be below its low")
 
-    if ((bars["close"] > bars["high"]) |
-            (bars["close"] < bars["low"])).any():
-        raise StructureDataError(
-            "Every candle close must be between its high and low"
-        )
+    if ((bars["close"] > bars["high"]) | (bars["close"] < bars["low"])).any():
+        raise StructureDataError("Every candle close must be between its high and low")
 
 
 def detect_market_structure(
@@ -127,10 +116,7 @@ def detect_market_structure(
     lows = bars["low"].astype(float).tolist()
     closes = bars["close"].astype(float).tolist()
 
-    if "time" in bars.columns:
-        times = bars["time"].tolist()
-    else:
-        times = bars.index.tolist()
+    times = bars["time"].tolist() if "time" in bars.columns else bars.index.tolist()
 
     swings: list[SwingPoint] = []
     events: list[StructureEvent] = []
@@ -152,21 +138,11 @@ def detect_market_structure(
         pivot_high = highs[pivot_index]
         pivot_low = lows[pivot_index]
 
-        surrounding_highs = (
-            highs[left_start:pivot_index]
-            + highs[pivot_index + 1:right_end]
-        )
-        surrounding_lows = (
-            lows[left_start:pivot_index]
-            + lows[pivot_index + 1:right_end]
-        )
+        surrounding_highs = highs[left_start:pivot_index] + highs[pivot_index + 1 : right_end]
+        surrounding_lows = lows[left_start:pivot_index] + lows[pivot_index + 1 : right_end]
 
-        is_swing_high = all(
-            pivot_high > value for value in surrounding_highs
-        )
-        is_swing_low = all(
-            pivot_low < value for value in surrounding_lows
-        )
+        is_swing_high = all(pivot_high > value for value in surrounding_highs)
+        is_swing_low = all(pivot_low < value for value in surrounding_lows)
 
         # A single outside candle cannot be both a confirmed high and low.
         if is_swing_high and not is_swing_low:
@@ -207,10 +183,8 @@ def detect_market_structure(
         if bullish_break and bearish_break:
             continue
 
-        if bullish_break:
-            event: EventKind = (
-                "BOS" if bias in (None, "bullish") else "CHOCH"
-            )
+        if bullish_break and active_high is not None:
+            event: EventKind = "BOS" if bias in (None, "bullish") else "CHOCH"
             events.append(
                 StructureEvent(
                     index=current_index,
@@ -224,7 +198,7 @@ def detect_market_structure(
             broken_high_index = active_high.index
             bias = "bullish"
 
-        elif bearish_break:
+        elif bearish_break and active_low is not None:
             event = "BOS" if bias in (None, "bearish") else "CHOCH"
             events.append(
                 StructureEvent(

@@ -25,9 +25,7 @@ def test_detects_confirmed_swing_high():
 
     result = detect_market_structure(bars)
 
-    swing_highs = [
-        swing for swing in result.swings if swing.kind == "high"
-    ]
+    swing_highs = [swing for swing in result.swings if swing.kind == "high"]
 
     assert len(swing_highs) == 1
     assert swing_highs[0].index == 2
@@ -101,10 +99,7 @@ def test_swing_is_not_confirmed_before_right_bars_close():
     after_confirmation = detect_market_structure(bars)
 
     assert before_confirmation.swings == ()
-    assert any(
-        swing.index == 2
-        for swing in after_confirmation.swings
-    )
+    assert any(swing.index == 2 for swing in after_confirmation.swings)
 
 
 def test_rejects_missing_ohlc_columns():

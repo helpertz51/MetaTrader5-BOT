@@ -50,4 +50,3 @@ class RiskGuard:
         if balance <= 0:
             raise ValueError("balance must be positive")
         return balance * self.limits.risk_percent / 100.0
-        

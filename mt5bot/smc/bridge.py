@@ -1,4 +1,5 @@
 """Read-only bridge for snapshots exported to MT5 Common/Files."""
+
 from __future__ import annotations
 
 import os
@@ -15,9 +16,7 @@ def common_files_dir() -> Path:
         )
     directory = Path(configured).expanduser()
     if not directory.is_dir():
-        raise SnapshotError(
-            f"MT5_COMMON_FILES directory does not exist: {directory}"
-        )
+        raise SnapshotError(f"MT5_COMMON_FILES directory does not exist: {directory}")
     return directory
 
 
@@ -31,8 +30,6 @@ def read_latest_snapshot(
     snapshot = load_snapshot(common_files_dir() / filename)
 
     if require_ready and not snapshot.is_tradeable:
-        raise SnapshotError(
-            f"Snapshot is not tradeable: status={snapshot.status}"
-        )
+        raise SnapshotError(f"Snapshot is not tradeable: status={snapshot.status}")
 
     return snapshot

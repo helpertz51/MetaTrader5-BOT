@@ -235,7 +235,10 @@ def _backtest(args: argparse.Namespace, config: Config) -> int:
     config = replace(config, backtest=settings)
 
     if args.trend_filter:
-        config = replace(config, strategy=replace(config.strategy, trend_filter=args.trend_filter))
+        config = replace(
+            config,
+            strategy=replace(config.strategy, name="rsi-sma", trend_filter=args.trend_filter),
+        )
     config.validate()
 
     result = run_backtest(feed, config, journal=TradeJournal(args.journal))
