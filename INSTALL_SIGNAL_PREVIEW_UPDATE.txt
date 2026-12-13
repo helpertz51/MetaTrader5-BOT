@@ -1,0 +1,31 @@
+METABOT — MANUAL APPROVAL TRADE PREVIEW UPDATE
+
+Purpose:
+- Show indicative BUY/SELL entry quote, stop loss, take profit, volume,
+  spread, and estimated risk/reward money before a manual approval.
+- Recalculate entry, stops, and volume from a fresh MT5 quote after approval;
+  the dashboard preview itself is never submitted as the order price.
+- Disable the dashboard approval button if the preview is missing, volume is
+  invalid, spread is outside the configured limit, or estimated risk cannot
+  be calculated.
+- Publish the updated status immediately after a completed engine cycle.
+
+Install:
+1. In the dashboard, click STOP ENGINE and wait until State = STOPPED.
+2. Close the Streamlit dashboard window/browser tab (or stop its PowerShell
+   process with Ctrl+C).
+3. Extract this ZIP into C:\Users\user\MetaTrader5-BOT and replace the files.
+   It only replaces dashboard.py, mt5bot\engine.py, and tests\test_engine.py.
+4. In PowerShell at the project root run:
+   .\.venv\Scripts\python.exe -m pytest tests\test_engine.py tests\test_engine_daily_loss_regression.py tests\test_ict_risk_guard.py tests\test_mt5_broker.py tests\test_ict_smc_strategy.py tests\test_native_smc.py tests\test_smc_snapshot_reader.py -q
+5. Start dashboard:
+   .\.venv\Scripts\python.exe -m streamlit run dashboard.py
+6. Select Manual approval and start the DEMO engine. Wait for a new signal.
+
+Safety:
+- This preview is indicative and may change with market price/spread.
+- The engine fetches a fresh quote and recomputes sizing/SL/TP when approval
+  is processed; do not assume preview values are guaranteed fills.
+- Keep MT5 on Deriv-Demo. Do not use Demo Auto or a live account.
+- This update does not prove broker-side order execution. That still requires
+  a controlled test on the user's Windows MT5 terminal.

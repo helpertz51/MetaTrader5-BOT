@@ -377,3 +377,49 @@ class TestReporting:
 
         assert len(paper.positions()) == 1
         assert "still open" in caplog.text
+
+
+def test_manual_mode_waits_for_matching_dashboard_approval(tmp_path, monkeypatch) -> None:
+    from mt5bot.engine import _DailyCap
+
+    feed = flat_feed(20)
+    spec = Config().symbol_spec()
+    engine, broker, _ = engine_over(feed, spec, [])
+    engine._control_path = tmp_path / "bot_control.json"
+    engine._status_path = tmp_path / "bot_status.json"
+    engine._cap = _DailyCap(engine.config.risk.max_trades_per_day)
+    engine._day_start_balance = broker.account().balance
+    engine._last_bar_time = pd.Timestamp(START + timedelta(minutes=15 * 10))
+    monkeypatch.setenv("MT5BOT_EXECUTION_MODE", "manual")
+
+    engine._act(BUY, spec)
+    assert engine._pending_signal is BUY
+    assert engine._pending_signal_id is not None
+    assert engine._pending_preview is not None
+    assert engine._pending_preview["side"] == "BUY"
+    assert engine._pending_preview["volume_valid"] is True
+    assert engine._pending_preview["entry"] > engine._pending_preview["stop_loss"]
+    assert engine._pending_preview["take_profit"] > engine._pending_preview["entry"]
+    assert engine._pending_preview["estimated_risk_money"] > 0
+    assert broker.positions("EURUSD") == []
+
+    engine._control_path.write_text(
+        __import__("json").dumps({
+            "command": "APPROVE",
+            "signal_id": engine._pending_signal_id,
+            "at": "2026-12-13T00:00:00.000001",
+        }),
+        encoding="utf-8",
+    )
+    engine._control()
+    assert engine._pending_signal is None
+    assert len(broker.positions("EURUSD")) == 1
+
+
+def test_signal_only_mode_never_opens_an_order(monkeypatch) -> None:
+    feed = flat_feed(20)
+    spec = Config().symbol_spec()
+    engine, broker, _ = engine_over(feed, spec, [])
+    monkeypatch.setenv("MT5BOT_EXECUTION_MODE", "signal")
+    engine._act(BUY, spec)
+    assert broker.positions("EURUSD") == []

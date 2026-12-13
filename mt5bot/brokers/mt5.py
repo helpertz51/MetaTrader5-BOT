@@ -22,6 +22,7 @@ Most of what follows is a correction of the original script's order handling:
 from __future__ import annotations
 
 import logging
+import os
 from datetime import datetime
 from types import ModuleType
 from typing import Any, Final, cast
@@ -135,7 +136,28 @@ class Mt5Broker(Broker):
             # module injects it for the REPL, and printed the error to stdout.
             raise BrokerError(f"MetaTrader5 initialize() failed: {description} (code {code})")
 
+        account = mt5.account_info()
+        if account is None:
+            code, description = mt5.last_error()
+            mt5.shutdown()
+            raise BrokerError(
+                f"cannot verify account mode; refusing to connect: {description} (code {code})"
+            )
+        demo_mode = getattr(mt5, "ACCOUNT_TRADE_MODE_DEMO", 0)
+        if getattr(account, "trade_mode", None) != demo_mode:
+            mt5.shutdown()
+            raise BrokerError(
+                "Demo-only safety lock: this bot refuses non-Demo MT5 accounts. "
+                "Log in to a Deriv-Demo account before continuing."
+            )
+
         self._mt5 = mt5
+        if os.environ.get("MT5BOT_DEMO_ONLY") == "1":
+            account = mt5.account_info()
+            if account is None or int(account.trade_mode) != int(mt5.ACCOUNT_TRADE_MODE_DEMO):
+                mt5.shutdown()
+                self._mt5 = None
+                raise BrokerError("DEMO-ONLY SAFETY BLOCK: refusing to run on a non-demo MT5 account.")
         info = mt5.terminal_info()
         if info is not None and not bool(info.trade_allowed):
             log.warning(

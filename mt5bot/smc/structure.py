@@ -1,77 +1,46 @@
-"""Confirmed swing-point and market-structure detection.
+"""Confirmed swing points and close-confirmed BOS / CHOCH detection.
 
-The detector uses closed OHLC candles only. A swing is confirmed after
-the configured number of candles to its right have closed. Breaks are
-confirmed by candle close, never by wick alone.
+Only completed candles are evaluated. A swing at index ``i`` is not available
+until ``right_bars`` candles after it have closed, avoiding look-ahead bias.
+A structural break requires a candle CLOSE beyond the latest confirmed level;
+a wick through the level is not enough.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
 
 import pandas as pd
 
-Direction = Literal["bullish", "bearish"]
-SwingKind = Literal["high", "low"]
-EventKind = Literal["BOS", "CHOCH"]
-
 
 class StructureDataError(ValueError):
-    """Raised when OHLC input is invalid."""
+    """Raised when OHLC input is missing or internally inconsistent."""
 
 
 @dataclass(frozen=True, slots=True)
 class SwingPoint:
+    kind: str
     index: int
-    time: object
     price: float
-    kind: SwingKind
 
 
 @dataclass(frozen=True, slots=True)
 class StructureEvent:
+    event: str
+    direction: str
     index: int
-    time: object
-    event: EventKind
-    direction: Direction
     level: float
     swing_index: int
 
 
 @dataclass(frozen=True, slots=True)
-class StructureResult:
-    bias: Direction | None
+class MarketStructure:
     swings: tuple[SwingPoint, ...]
     events: tuple[StructureEvent, ...]
+    bias: str | None
 
 
-def _validate_bars(bars: pd.DataFrame) -> None:
-    required = {"high", "low", "close"}
-
-    if not isinstance(bars, pd.DataFrame):
-        raise StructureDataError("bars must be a pandas DataFrame")
-
-    missing = required.difference(bars.columns)
-    if missing:
-        raise StructureDataError(f"Missing required OHLC columns: {sorted(missing)}")
-
-    if bars.empty:
-        raise StructureDataError("bars cannot be empty")
-
-    for column in required:
-        values = pd.to_numeric(bars[column], errors="coerce")
-        if values.isna().any():
-            raise StructureDataError(f"Column '{column}' contains invalid or missing values")
-
-        if not values.map(lambda value: float("-inf") < value < float("inf")).all():
-            raise StructureDataError(f"Column '{column}' contains non-finite values")
-
-    if (bars["high"] < bars["low"]).any():
-        raise StructureDataError("A candle high cannot be below its low")
-
-    if ((bars["close"] > bars["high"]) | (bars["close"] < bars["low"])).any():
-        raise StructureDataError("Every candle close must be between its high and low")
+StructureResult = MarketStructure
 
 
 def detect_market_structure(
@@ -79,142 +48,91 @@ def detect_market_structure(
     *,
     left_bars: int = 2,
     right_bars: int = 2,
-) -> StructureResult:
-    """Detect confirmed swing points and close-confirmed BOS/CHOCH events.
+) -> MarketStructure:
+    """Detect confirmed swing highs/lows and BOS/CHOCH events.
 
-    Args:
-        bars: DataFrame containing high, low and close columns.
-              An optional time column is used for event timestamps.
-        left_bars: Candles required on the left of a swing.
-        right_bars: Candles required on the right to confirm a swing.
-
-    Returns:
-        Immutable result containing the latest structural bias,
-        confirmed swing points and chronological structure events.
-
-    Notes:
-        - A swing is not available until its right-side candles close.
-        - A wick crossing a swing level does not count as a break.
-        - The first confirmed break is classified as BOS.
-        - A break against the previous structural direction is CHOCH.
-        - If one candle closes beyond both active swing levels,
-          that candle is treated as ambiguous and generates no event.
+    ``BOS`` continues the current structural direction (or establishes the
+    initial direction); ``CHOCH`` is the first confirmed break against it.
+    Each swing level can trigger at most one event.
     """
-    _validate_bars(bars)
+    if left_bars < 1 or right_bars < 1:
+        raise ValueError("left_bars and right_bars must both be at least 1")
 
-    if (
-        isinstance(left_bars, bool)
-        or isinstance(right_bars, bool)
-        or not isinstance(left_bars, int)
-        or not isinstance(right_bars, int)
-        or left_bars < 1
-        or right_bars < 1
-    ):
-        raise ValueError("left_bars and right_bars must be positive integers")
+    required = {"high", "low", "close"}
+    if not isinstance(bars, pd.DataFrame) or not required.issubset(bars.columns):
+        missing = sorted(required - set(getattr(bars, "columns", [])))
+        raise StructureDataError(f"missing required OHLC columns: {', '.join(missing)}")
 
-    highs = bars["high"].astype(float).tolist()
-    lows = bars["low"].astype(float).tolist()
-    closes = bars["close"].astype(float).tolist()
+    data = bars.loc[:, ["high", "low", "close"]]
+    if data.empty:
+        return MarketStructure((), (), None)
 
-    times = bars["time"].tolist() if "time" in bars.columns else bars.index.tolist()
+    try:
+        values = data.astype(float)
+    except (TypeError, ValueError) as exc:
+        raise StructureDataError("OHLC values must be numeric") from exc
+
+    if values.isna().any().any():
+        raise StructureDataError("OHLC values cannot contain NaN")
+    if not values.apply(lambda col: col.map(lambda x: abs(x) != float("inf"))).all().all():
+        raise StructureDataError("OHLC values must be finite")
+
+    highs = values["high"].tolist()
+    lows = values["low"].tolist()
+    closes = values["close"].tolist()
+    for i, (high, low, close) in enumerate(zip(highs, lows, closes, strict=True)):
+        if high < low:
+            raise StructureDataError(f"high is below low at row {i}")
+        if close < low or close > high:
+            raise StructureDataError(f"close is outside candle range at row {i}")
 
     swings: list[SwingPoint] = []
-    events: list[StructureEvent] = []
+    n = len(values)
+    for i in range(left_bars, n - right_bars):
+        left = range(i - left_bars, i)
+        right = range(i + 1, i + right_bars + 1)
+        if all(highs[i] > highs[j] for j in left) and all(
+            highs[i] > highs[j] for j in right
+        ):
+            swings.append(SwingPoint("high", i, highs[i]))
+        if all(lows[i] < lows[j] for j in left) and all(
+            lows[i] < lows[j] for j in right
+        ):
+            swings.append(SwingPoint("low", i, lows[i]))
+
+    swings.sort(key=lambda swing: (swing.index, swing.kind))
+    swings_by_confirmation: dict[int, list[SwingPoint]] = {}
+    for swing in swings:
+        swings_by_confirmation.setdefault(swing.index + right_bars, []).append(swing)
 
     active_high: SwingPoint | None = None
     active_low: SwingPoint | None = None
-    broken_high_index: int | None = None
-    broken_low_index: int | None = None
-    bias: Direction | None = None
+    broken_highs: set[int] = set()
+    broken_lows: set[int] = set()
+    events: list[StructureEvent] = []
+    bias: str | None = None
 
-    first_confirmation_index = left_bars + right_bars
+    for i, close in enumerate(closes):
+        for swing in swings_by_confirmation.get(i, []):
+            if swing.kind == "high":
+                active_high = swing
+            else:
+                active_low = swing
 
-    for current_index in range(first_confirmation_index, len(bars)):
-        pivot_index = current_index - right_bars
+        # Strictly after confirmation: the confirmation candle itself cannot
+        # also be treated as a break of the newly confirmed swing.
+        if active_high is not None and i > active_high.index + right_bars:
+            if active_high.index not in broken_highs and close > active_high.price:
+                event = "CHOCH" if bias == "bearish" else "BOS"
+                events.append(StructureEvent(event, "bullish", i, active_high.price, active_high.index))
+                bias = "bullish"
+                broken_highs.add(active_high.index)
 
-        left_start = pivot_index - left_bars
-        right_end = pivot_index + right_bars + 1
+        if active_low is not None and i > active_low.index + right_bars:
+            if active_low.index not in broken_lows and close < active_low.price:
+                event = "CHOCH" if bias == "bullish" else "BOS"
+                events.append(StructureEvent(event, "bearish", i, active_low.price, active_low.index))
+                bias = "bearish"
+                broken_lows.add(active_low.index)
 
-        pivot_high = highs[pivot_index]
-        pivot_low = lows[pivot_index]
-
-        surrounding_highs = highs[left_start:pivot_index] + highs[pivot_index + 1 : right_end]
-        surrounding_lows = lows[left_start:pivot_index] + lows[pivot_index + 1 : right_end]
-
-        is_swing_high = all(pivot_high > value for value in surrounding_highs)
-        is_swing_low = all(pivot_low < value for value in surrounding_lows)
-
-        # A single outside candle cannot be both a confirmed high and low.
-        if is_swing_high and not is_swing_low:
-            point = SwingPoint(
-                index=pivot_index,
-                time=times[pivot_index],
-                price=pivot_high,
-                kind="high",
-            )
-            swings.append(point)
-            active_high = point
-            broken_high_index = None
-
-        elif is_swing_low and not is_swing_high:
-            point = SwingPoint(
-                index=pivot_index,
-                time=times[pivot_index],
-                price=pivot_low,
-                kind="low",
-            )
-            swings.append(point)
-            active_low = point
-            broken_low_index = None
-
-        close = closes[current_index]
-
-        bullish_break = (
-            active_high is not None
-            and broken_high_index != active_high.index
-            and close > active_high.price
-        )
-        bearish_break = (
-            active_low is not None
-            and broken_low_index != active_low.index
-            and close < active_low.price
-        )
-
-        if bullish_break and bearish_break:
-            continue
-
-        if bullish_break and active_high is not None:
-            event: EventKind = "BOS" if bias in (None, "bullish") else "CHOCH"
-            events.append(
-                StructureEvent(
-                    index=current_index,
-                    time=times[current_index],
-                    event=event,
-                    direction="bullish",
-                    level=active_high.price,
-                    swing_index=active_high.index,
-                )
-            )
-            broken_high_index = active_high.index
-            bias = "bullish"
-
-        elif bearish_break and active_low is not None:
-            event = "BOS" if bias in (None, "bearish") else "CHOCH"
-            events.append(
-                StructureEvent(
-                    index=current_index,
-                    time=times[current_index],
-                    event=event,
-                    direction="bearish",
-                    level=active_low.price,
-                    swing_index=active_low.index,
-                )
-            )
-            broken_low_index = active_low.index
-            bias = "bearish"
-
-    return StructureResult(
-        bias=bias,
-        swings=tuple(swings),
-        events=tuple(events),
-    )
+    return MarketStructure(tuple(swings), tuple(events), bias)

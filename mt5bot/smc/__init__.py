@@ -1,23 +1,17 @@
-"""Smart Money Concepts (SMC) analysis package."""
+"""Smart Money Concepts (SMC) market-structure primitives."""
 
 from mt5bot.smc.structure import (
-    Direction,
-    EventKind,
-    StructureDataError,
+    MarketStructure,
     StructureEvent,
-    StructureResult,
-    SwingKind,
+    StructureDataError,
     SwingPoint,
     detect_market_structure,
 )
 
 __all__ = [
-    "Direction",
-    "EventKind",
-    "StructureDataError",
+    "MarketStructure",
     "StructureEvent",
-    "StructureResult",
-    "SwingKind",
+    "StructureDataError",
     "SwingPoint",
     "detect_market_structure",
 ]

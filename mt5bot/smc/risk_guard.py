@@ -38,6 +38,13 @@ class RiskGuard:
         trades_today: int,
         daily_loss_percent: float,
     ) -> RiskDecision:
+        if open_positions < 0:
+            raise ValueError("open_positions cannot be negative")
+        if trades_today < 0:
+            raise ValueError("trades_today cannot be negative")
+        if daily_loss_percent < 0:
+            raise ValueError("daily_loss_percent cannot be negative")
+
         if open_positions >= self.limits.max_open_positions:
             return RiskDecision(False, "maximum open positions reached")
         if trades_today >= self.limits.max_trades_per_day:

@@ -131,7 +131,6 @@ class Config:
                 return IctSmcStrategy(
                     symbol=self.trading.symbol,
                     timeframe=self.trading.timeframe,
-                    snapshot_file=s.snapshot_file,
                     minimum_score=s.minimum_score,
                     macd_fast=s.macd_fast,
                     macd_slow=s.macd_slow,

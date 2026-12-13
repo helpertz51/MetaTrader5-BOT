@@ -50,6 +50,7 @@ class FakeMt5:
         self.selected: list[str] = []
         self.shutdown_calls = 0
         self.initialize_ok = True
+        self.account_trade_mode = 0
         self.select_ok = True
         self.error: tuple[int, str] = (0, "no error")
         self.rates: Any = _rates(120)
@@ -87,6 +88,7 @@ class FakeMt5:
             currency="USD",
             leverage=100,
             server="Fake-Demo",
+            trade_mode=self.account_trade_mode,
         )
 
     # -- market data -------------------------------------------------------
@@ -188,6 +190,16 @@ class TestConnection:
         fake.initialize_ok = False
         fake.error = (-6, "Terminal: Authorization failed")
         with pytest.raises(BrokerError, match="Authorization failed"):
+            Mt5Broker().connect()
+
+    def test_real_account_is_rejected_by_demo_only_lock(self, fake: FakeMt5) -> None:
+        fake.account_trade_mode = 2
+        with pytest.raises(BrokerError, match="Demo-only safety lock"):
+            Mt5Broker().connect()
+
+    def test_missing_account_is_rejected(self, fake: FakeMt5) -> None:
+        fake.account_info = lambda: None  # type: ignore[method-assign]
+        with pytest.raises(BrokerError, match="cannot verify account mode"):
             Mt5Broker().connect()
 
     def test_credentials_are_passed_through(self, fake: FakeMt5) -> None:

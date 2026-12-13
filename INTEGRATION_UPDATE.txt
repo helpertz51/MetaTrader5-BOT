@@ -1,0 +1,31 @@
+METABOT DASHBOARD + ENGINE UPDATE
+
+This update contains:
+- dashboard.py: live-refreshing dashboard (2-second refresh), Start/Pause/Resume/Stop,
+  Signal-only / Manual approval / Demo-auto execution selection, live account metrics,
+  latest SMC evaluation and indicator readings, risk monitor and engine log.
+- mt5bot/engine.py: dashboard command handling, signal-only mode, manual approval queue,
+  status publication, throttled telemetry writes, and daily equity drawdown guard that
+  includes floating P/L and blocks new entries after the configured daily loss limit.
+- tests/test_engine.py: two regression tests for signal-only and manual approval behavior.
+
+INSTALL
+1. Stop the running dashboard and stop the engine before replacing files.
+2. Extract this ZIP into C:\Users\user\MetaTrader5-BOT and allow replacement of files.
+3. In PowerShell opened at the project folder run:
+   .\.venv\Scripts\python.exe -m pytest tests\test_engine.py tests\test_engine_daily_loss_regression.py tests\test_ict_risk_guard.py tests\test_mt5_broker.py tests\test_ict_smc_strategy.py tests\test_native_smc.py tests\test_smc_snapshot_reader.py -q
+4. Start the dashboard:
+   .\.venv\Scripts\python.exe -m streamlit run dashboard.py
+
+SAFETY / LIMITATIONS
+- The MT5 broker adapter refuses non-Demo accounts. Do not remove this guard.
+- Dashboard-launched engine is additionally started with MT5BOT_DEMO_ONLY=1.
+- Signal-only is the default dashboard mode. Manual mode requires approval for each
+  pending signal. Demo-auto can submit orders to a verified DEMO account.
+- Keep max_open_positions=1. The current engine's position reconciliation/management
+  is single-position oriented; configuring 2 does not provide full multi-position support.
+- Daily drawdown guard now measures account equity against the day's starting balance,
+  therefore includes floating P/L. It blocks NEW entries after the loss threshold; it
+  does not automatically liquidate existing positions.
+- This package has not been run against the user's Windows MT5 terminal from this
+  environment. The included tests are offline tests, not proof of broker-side execution.

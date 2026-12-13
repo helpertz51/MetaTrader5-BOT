@@ -23,6 +23,7 @@ from __future__ import annotations
 import itertools
 import logging
 from datetime import datetime, timedelta
+from typing import cast
 
 import pandas as pd
 
@@ -211,7 +212,7 @@ class PaperBroker(Broker):
         return Tick(time=self._time_at(self._i), bid=bid, ask=bid + self._spread)
 
     def _time_at(self, index: int) -> datetime:
-        return pd.Timestamp(self._times[index]).to_pydatetime()
+        return cast(datetime, pd.Timestamp(self._times[index]).to_pydatetime())
 
     def account(self) -> Account:
         return Account(

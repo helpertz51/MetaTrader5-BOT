@@ -1,0 +1,6 @@
+Copy dashboard.py into the MetaTrader5-BOT project root.
+From PowerShell in that project folder run:
+.\.venv\Scripts\python.exe -m pip install -r requirements-dashboard.txt
+.\.venv\Scripts\python.exe -m streamlit run dashboard.py
+
+This is a monitoring/dashboard scaffold only. It displays MT5 account, positions, pending orders and smc_snapshot.json if present. It does not place trades. Automatic and Manual Approval execution remain locked until connected to the repository's actual strategy/risk engine. Live-account execution is blocked by the dashboard's Demo server check.

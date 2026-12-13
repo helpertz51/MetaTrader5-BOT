@@ -39,6 +39,30 @@ class RiskGuardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             RiskLimits(risk_percent=101)
 
+    def test_rejects_negative_open_positions(self):
+        with self.assertRaises(ValueError):
+            self.guard.check_entry(
+                open_positions=-1,
+                trades_today=0,
+                daily_loss_percent=0.0,
+            )
+
+    def test_rejects_negative_trades_today(self):
+        with self.assertRaises(ValueError):
+            self.guard.check_entry(
+                open_positions=0,
+                trades_today=-1,
+                daily_loss_percent=0.0,
+            )
+
+    def test_rejects_negative_daily_loss(self):
+        with self.assertRaises(ValueError):
+            self.guard.check_entry(
+                open_positions=0,
+                trades_today=0,
+                daily_loss_percent=-1.0,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
