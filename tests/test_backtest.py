@@ -104,22 +104,13 @@ class TestMetrics:
 
 
 class TestRunBacktest:
-    def test_the_defaults_produce_no_signals_at_all(self) -> None:
-        """The finding this whole exercise turns on, pinned as a test.
 
-        Over 4,000 bars the original conditions fire zero times. Not rarely --
-        never. Whatever pushes RSI(14) below 30 has already pushed price under
-        a 12-period average, so requiring both at once asks for a state that
-        essentially does not occur.
-
-        Reading this and concluding the bot is broken would be the wrong
-        lesson: it is behaving exactly as configured. The point of the number
-        is that the configuration can now be argued about.
-        """
+    def test_the_defaults_run_the_native_ict_smc_strategy(self):
         result = run_backtest(load_csv(SAMPLE), Config())
-        assert result.stats.bars_processed > 3_000
-        assert result.stats.signals == 0
-        assert result.trades == []
+        assert result.stats.bars_processed > 3000
+        assert result.strategy.startswith("Native ICT/SMC")
+        assert result.stats.signals > 0
+        assert result.stats.orders_opened > 0
 
     def test_relaxing_the_filter_produces_plenty(self) -> None:
         config = replace(
@@ -188,11 +179,14 @@ class TestRunBacktest:
 
 
 class TestReport:
-    def test_a_run_with_no_signals_explains_itself(self) -> None:
+
+    def test_default_report_describes_the_ict_smc_run(self):
         config = Config()
-        text = format_report(run_backtest(load_csv(SAMPLE), config), config)
-        assert "never signalled" in text
-        assert "contrarian" in text  # it names the setting to try
+        result = run_backtest(load_csv(SAMPLE), config)
+        report = format_report(result, config)
+        assert result.strategy in report
+        assert "ACTIVITY" in report
+        assert result.stats.signals > 0
 
     def test_a_run_with_trades_reports_the_metrics(self) -> None:
         config = replace(Config(), strategy=StrategyConfig(name="rsi-sma", trend_filter="off"))

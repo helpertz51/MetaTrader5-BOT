@@ -145,15 +145,20 @@ class TestRunCommand:
 
 
 class TestDoctorCommand:
-    def test_it_explains_itself_when_metatrader_is_absent(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """On Linux and macOS this is the expected path, and must not traceback."""
+
+    def test_it_explains_itself_when_metatrader_is_absent(self, capsys, monkeypatch):
+        from mt5bot.errors import BrokerError
+
+        def unavailable(_self):
+            raise BrokerError("simulated terminal unavailable")
+
+        monkeypatch.setattr("mt5bot.cli.Mt5Broker.connect", unavailable)
+
         assert main(["doctor"]) == 1
-        out = capsys.readouterr().out
-        assert "Configuration is valid" in out
-        assert "Windows-only" in out
-        assert "backtest" in out  # it points at what does work
+        output = capsys.readouterr().out
+        assert "Configuration is valid" in output
+        assert "Cannot reach a MetaTrader 5 terminal" in output
+        assert "mt5bot backtest" in output
 
     def test_it_reports_the_configured_symbol(self, capsys: pytest.CaptureFixture[str]) -> None:
         main(["--symbol", "GBPUSD", "doctor"])
