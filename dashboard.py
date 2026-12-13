@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent
 CONTROL = ROOT / "bot_control.json"
 STATUS = ROOT / "bot_status.json"
 LOG = ROOT / "dashboard_engine.log"
+PIDFILE = ROOT / "bot_engine.pid"
 
 st.set_page_config(page_title="MetaBot | SMC Dashboard", page_icon="📊", layout="wide")
 st.markdown("""
@@ -61,6 +62,13 @@ def send(command: str, **extra: str) -> None:
             pass
 
 
+def read_engine_pid() -> int | None:
+    try:
+        return int(PIDFILE.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+
+
 def process_alive(pid: int | None) -> bool:
     if not pid:
         return False
@@ -75,8 +83,15 @@ def process_alive(pid: int | None) -> bool:
 def live_panel() -> None:
     status = read_json(STATUS)
     state = status.get("state", "STOPPED")
-    pid = st.session_state.get("engine_pid")
+    pid = read_engine_pid()
     alive = process_alive(pid)
+    if not alive:
+        try:
+            PIDFILE.unlink(missing_ok=True)
+        except OSError:
+            pass
+        if state in ("RUNNING", "PAUSED"):
+            state = "STOPPED"
 
     with st.sidebar:
         st.subheader("Engine controls")
@@ -87,7 +102,7 @@ def live_panel() -> None:
             help="Signal only never places orders. Manual requires approval for each signal. Demo auto may place orders on Deriv DEMO.",
         )
         if st.button("▶ START DEMO ENGINE", type="primary", use_container_width=True):
-            if state not in ("RUNNING", "PAUSED") and not alive:
+            if not alive:
                 env = os.environ.copy()
                 env["MT5BOT_DEMO_ONLY"] = "1"
                 env["MT5BOT_EXECUTION_MODE"] = execution_mode
@@ -101,7 +116,7 @@ def live_panel() -> None:
                     stderr=subprocess.STDOUT,
                     creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
                 )
-                st.session_state.engine_pid = proc.pid
+                PIDFILE.write_text(str(proc.pid), encoding="utf-8")
                 st.toast("Demo engine start requested")
             else:
                 st.warning("Engine already appears to be running or paused.")
