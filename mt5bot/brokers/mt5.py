@@ -396,7 +396,7 @@ class Mt5Broker(Broker):
                 "price": price,
                 "deviation": self.deviation,
                 "magic": self.magic,
-                "comment": comment[:31],  # MetaTrader truncates past 31 chars
+                "comment": "MetaBot-SMC",
                 "type_time": mt5.ORDER_TIME_GTC,
                 "type_filling": self._fill_policy(spec),
             }
@@ -431,7 +431,7 @@ class Mt5Broker(Broker):
                 "price": price,
                 "deviation": self.deviation,
                 "magic": self.magic,
-                "comment": (comment or "close")[:31],
+                "comment": "MetaBot-SMC",
                 "type_time": mt5.ORDER_TIME_GTC,
                 "type_filling": self._fill_policy(spec),
             }

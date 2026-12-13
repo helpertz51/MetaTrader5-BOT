@@ -328,7 +328,8 @@ class TestOpeningAPosition:
         self, broker: Mt5Broker, fake: FakeMt5
     ) -> None:
         broker.open_position("EURUSD", Side.BUY, 0.1, comment="x" * 100)
-        assert len(fake.requests[-1]["comment"]) == 31
+        assert fake.requests[-1]["comment"] == "MetaBot-SMC"
+        assert fake.requests[-1]["comment"].isascii()
 
     def test_a_successful_send_reports_the_ticket_and_fill(self, broker: Mt5Broker) -> None:
         outcome = broker.open_position("EURUSD", Side.BUY, 0.1)
